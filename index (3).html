@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Fuga do Quilombo — O Destino de Akua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Crimson+Pro:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --gold:#c9a227;--gold2:#e8c84a;--red:#8b1a1a;--green:#1a3a1a;
+  --bg:#0a0e0a;--fg:#e8d5a3;--muted:#7a6a45;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Crimson Pro',serif}
+#canvas{display:block;width:100%;height:100%;cursor:none}
+.vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,0.75) 100%);z-index:5}
+.hud{position:fixed;z-index:10;font-family:'Cinzel',serif;letter-spacing:.1em;text-transform:uppercase;font-size:11px;color:var(--fg);pointer-events:none}
+.hud-tl{top:20px;left:20px;display:flex;flex-direction:column;gap:8px}
+.hud-tr{top:20px;right:20px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.hud-bl{bottom:30px;left:20px;max-width:380px}
+.hud-bc{bottom:30px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
+.hud-br{bottom:30px;right:20px}
+.bar-wrap{display:flex;align-items:center;gap:8px;min-width:180px}
+.bar-label{font-size:9px;letter-spacing:.2em;color:var(--muted);min-width:52px}
+.bar-track{flex:1;height:6px;background:rgba(255,255,255,0.08);border-radius:0}
+.bar-fill{height:100%;transition:width .3s;border-radius:0}
+.bar-hp .bar-fill{background:linear-gradient(90deg,#8b1a1a,#dc2626)}
+.bar-en .bar-fill{background:linear-gradient(90deg,#b45309,#facc15)}
+.bar-food .bar-fill{background:linear-gradient(90deg,#166534,#22c55e)}
+.inv-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.inv-slot{background:rgba(201,162,39,.07);border:1px solid rgba(201,162,39,.2);padding:6px 4px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
+.inv-icon{font-size:14px}
+.inv-count{font-size:10px;color:var(--gold)}
+.inv-name{font-size:8px;color:var(--muted);letter-spacing:.15em}
+.mission-box{background:rgba(0,0,0,.6);border-left:2px solid var(--gold);padding:10px 14px}
+.mission-phase{font-size:9px;color:var(--gold);letter-spacing:.3em;margin-bottom:4px}
+.mission-text{font-family:'Crimson Pro',serif;font-size:13px;color:var(--fg);line-height:1.5;font-style:italic;letter-spacing:.03em;text-transform:none}
+.compass{width:54px;height:54px;position:relative}
+.compass svg{width:100%;height:100%}
+.compass-dist{font-size:10px;color:var(--muted);margin-top:4px;text-align:center}
+.notif-wrap{position:fixed;bottom:90px;right:20px;z-index:20;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:300px}
+.notif{background:rgba(0,0,0,.85);border:1px solid var(--gold);color:var(--fg);padding:8px 14px;font-family:'Cinzel',serif;font-size:10px;letter-spacing:.15em;animation:notif-in .4s cubic-bezier(.175,.885,.32,1.275) forwards}
+@keyframes notif-in{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+.stat-row{display:flex;gap:16px;align-items:center}
+.stat-val{font-size:11px;color:var(--gold2)}
+.stat-lbl{font-size:9px;color:var(--muted)}
+.boss-bar{width:300px;text-align:center}
+.boss-track{width:100%;height:10px;background:rgba(255,255,255,.1);border:1px solid rgba(139,26,26,.5);margin-top:4px}
+.boss-fill{height:100%;background:linear-gradient(90deg,#991b1b,#ef4444);transition:width .3s}
+.rescue-ring{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:20;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.rescue-text{font-family:'Cinzel',serif;font-size:10px;color:var(--gold);letter-spacing:.3em;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.rescue-track{width:180px;height:8px;background:rgba(255,255,255,.1);border:1px solid rgba(201,162,39,.3)}
+.rescue-fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));transition:width .1s}
+.key-badge{display:flex;align-items:center;gap:6px;color:var(--gold);font-size:10px;letter-spacing:.2em}
+.emerald-dots{display:flex;gap:4px}
+.em-dot{width:8px;height:8px;border-radius:50%;border:1px solid rgba(6,182,212,.4)}
+.em-dot.active{background:#06b6d4;border-color:#06b6d4;box-shadow:0 0 6px #06b6d4}
+.screen{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px}
+.screen-start{background:#000}
+.screen-dead{background:rgba(80,0,0,.97)}
+.screen-win{background:rgba(0,40,0,.97)}
+.screen h1{font-family:'Cinzel',serif;letter-spacing:.25em;text-transform:uppercase;line-height:1.1;margin-bottom:12px}
+.screen .sub{font-family:'Crimson Pro',serif;font-style:italic;font-size:15px;color:var(--muted);letter-spacing:.2em;margin-bottom:48px}
+.btn{font-family:'Cinzel',serif;letter-spacing:.35em;text-transform:uppercase;border:1.5px solid var(--gold);color:var(--gold);background:transparent;padding:16px 48px;cursor:pointer;font-size:12px;transition:all .25s;pointer-events:auto}
+.btn:hover{background:var(--gold);color:#000}
+.btn-row{display:flex;gap:12px}
+.deco-line{width:200px;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:0 auto 48px}
+.lore-lines{max-width:500px;margin:0 auto 48px}
+.lore-lines p{font-family:'Crimson Pro',serif;font-style:italic;font-size:14px;color:var(--muted);margin-bottom:6px;letter-spacing:.05em}
+.controls-hint{position:fixed;top:50%;right:20px;transform:translateY(-50%);z-index:10;pointer-events:none;display:flex;flex-direction:column;gap:4px}
+.ctrl{display:flex;align-items:center;gap:6px;font-family:'Cinzel',serif;font-size:9px;letter-spacing:.15em;color:rgba(122,106,69,.6)}
+.ctrl kbd{background:rgba(201,162,39,.1);border:1px solid rgba(201,162,39,.2);padding:2px 5px;font-size:8px;min-width:22px;text-align:center}
+.fade-overlay{position:fixed;inset:0;background:#000;z-index:100;pointer-events:none;opacity:0;transition:opacity 1.5s}
+.fade-overlay.active{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div class="vignette" id="vignette"></div>
+
+<!-- HUD -->
+<div class="hud hud-tl" id="hud-tl" style="display:none">
+  <div class="bar-wrap bar-hp"><span class="bar-label">Vida</span><div class="bar-track"><div class="bar-fill" id="bar-hp" style="width:100%"></div></div><span class="stat-val" id="val-hp">100</span></div>
+  <div class="bar-wrap bar-en"><span class="bar-label">Energia</span><div class="bar-track"><div class="bar-fill" id="bar-en" style="width:100%"></div></div><span class="stat-val" id="val-en">100</span></div>
+  <div class="bar-wrap bar-food"><span class="bar-label">Comida</span><div class="bar-track"><div class="bar-fill" id="bar-food" style="width:100%"></div></div><span class="stat-val" id="val-food">100</span></div>
+  <div style="margin-top:8px">
+    <div class="inv-grid">
+      <div class="inv-slot"><span class="inv-icon">🪵</span><span class="inv-count" id="inv0">0</span><span class="inv-name">Madeira</span></div>
+      <div class="inv-slot"><span class="inv-icon">🍎</span><span class="inv-count" id="inv1">0</span><span class="inv-name">Comida</span></div>
+      <div class="inv-slot"><span class="inv-icon">💎</span><span class="inv-count" id="inv2">0</span><span class="inv-name">Cristal</span></div>
+      <div class="inv-slot"><span class="inv-icon">🪨</span><span class="inv-count" id="inv3">0</span><span class="inv-name">Pedra</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="hud hud-tr" id="hud-tr" style="display:none">
+  <div class="stat-row"><span class="stat-lbl">Irmãos</span><span class="stat-val" id="surv-count">0</span></div>
+  <div class="stat-row"><span class="stat-lbl">Distância</span><span class="stat-val" id="dist-val">0m</span></div>
+  <div id="key-wrap" style="display:none" class="key-badge">🔑 CHAVE MISTERIOSA</div>
+  <div id="map-wrap" style="display:none" class="key-badge">🗺 MAPA OBTIDO</div>
+  <div id="em-wrap" style="display:none">
+    <div style="font-size:9px;color:var(--muted);letter-spacing:.2em;margin-bottom:4px">ESMERALDAS</div>
+    <div class="emerald-dots">
+      <div class="em-dot" id="em0"></div>
+      <div class="em-dot" id="em1"></div>
+      <div class="em-dot" id="em2"></div>
+    </div>
+  </div>
+</div>
+
+<div class="hud hud-bl" id="hud-bl" style="display:none">
+  <div class="mission-box">
+    <div class="mission-phase" id="phase-label">Fase: Resgate</div>
+    <div class="mission-text" id="mission-text">Resgate nossos irmãos presos na mata.</div>
+  </div>
+</div>
+
+<div class="hud hud-bc" id="hud-bc" style="display:none">
+  <div class="compass">
+    <svg viewBox="0 0 54 54" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="27" cy="27" r="26" stroke="rgba(201,162,39,0.3)" stroke-width="0.5"/>
+      <circle cx="27" cy="27" r="20" stroke="rgba(201,162,39,0.15)" stroke-width="0.5"/>
+      <g id="compass-needle" transform-origin="27 27">
+        <polygon points="27,7 30,27 27,24 24,27" fill="#e8c84a"/>
+        <polygon points="27,47 30,27 27,30 24,27" fill="rgba(201,162,39,0.3)"/>
+      </g>
+      <circle cx="27" cy="27" r="2.5" fill="rgba(201,162,39,0.8)"/>
+    </svg>
+  </div>
+  <div class="compass-dist" id="compass-dist">0m</div>
+</div>
+
+<div class="hud hud-br" id="hud-defense" style="display:none">
+  <div style="font-size:9px;color:var(--muted);letter-spacing:.2em;margin-bottom:4px">DEFESA</div>
+  <div style="font-size:24px;color:#ef4444;font-family:'Cinzel',serif" id="def-timer">45</div>
+</div>
+
+<div id="boss-hud" style="display:none;position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:10;pointer-events:none">
+  <div class="boss-bar">
+    <div style="font-family:'Cinzel',serif;font-size:10px;letter-spacing:.3em;color:#ef4444">JAGUAR ANCESTRAL</div>
+    <div class="boss-track"><div class="boss-fill" id="boss-fill" style="width:100%"></div></div>
+  </div>
+</div>
+
+<div id="rescue-hud" style="display:none" class="rescue-ring">
+  <div class="rescue-text">Segure E para Libertar</div>
+  <div class="rescue-track"><div class="rescue-fill" id="rescue-fill" style="width:0%"></div></div>
+</div>
+
+<div class="notif-wrap" id="notif-wrap"></div>
+
+<div class="controls-hint" id="controls-hint" style="display:none">
+  <div class="ctrl"><kbd>W A S D</kbd>Mover</div>
+  <div class="ctrl"><kbd>Shift</kbd>Correr</div>
+  <div class="ctrl"><kbd>Space</kbd>Pular</div>
+  <div class="ctrl"><kbd>E</kbd>Interagir</div>
+  <div class="ctrl"><kbd>Click</kbd>Atacar</div>
+</div>
+
+<div class="fade-overlay" id="fade-overlay"></div>
+
+<!-- START SCREEN -->
+<div class="screen screen-start" id="screen-start">
+  <h1 style="font-size:clamp(40px,8vw,90px);color:var(--gold);text-shadow:0 0 40px rgba(201,162,39,0.3)">Fuga do<br/>Quilombo</h1>
+  <p class="sub">O Destino de Akua</p>
+  <div class="deco-line"></div>
+  <div class="lore-lines">
+    <p>A floresta guarda segredos. Os soldados cercam as aldeias.</p>
+    <p>Akua carrega o fardo de sua gente — e a esperança de um novo lar.</p>
+  </div>
+  <button class="btn" id="btn-start">Iniciar Jornada</button>
+</div>
+
+<!-- DEAD SCREEN -->
+<div class="screen screen-dead" id="screen-dead" style="display:none">
+  <h1 style="font-size:clamp(32px,6vw,72px);color:#fff">Fim da Jornada</h1>
+  <p class="sub" style="margin-bottom:32px">Akua caiu, mas sua luta será lembrada.</p>
+  <div class="deco-line"></div>
+  <div class="btn-row">
+    <button class="btn" id="btn-respawn">Tentar Novamente</button>
+    <button class="btn" id="btn-restart" style="border-color:rgba(255,255,255,.5);color:rgba(255,255,255,.7)">Reiniciar</button>
+  </div>
+</div>
+
+<!-- VICTORY SCREEN -->
+<div class="screen screen-win" id="screen-win" style="display:none">
+  <h1 style="font-size:clamp(32px,6vw,80px);color:var(--gold)">Liberdade!</h1>
+  <p class="sub">O Novo Quilombo é nosso lar.</p>
+  <div class="deco-line"></div>
+  <p style="font-family:'Crimson Pro',serif;font-style:italic;color:var(--fg);max-width:480px;margin:0 auto 48px;line-height:1.7;font-size:15px">O povo de Akua dança sob o luar. A chama da resistência nunca se apaga.</p>
+  <button class="btn" id="btn-newgame">Nova Jornada</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ── WORLD ──────────────────────────────────────────────
+const CHUNK_SIZE = 48;
+
+// Terreno suave: variação máxima de 1.5u, sem colinas abruptas
+// Usamos somas de senos com frequências baixas — previsível e sem picos
+function getWorldHeight(x,z){
+  // Ondulação muito suave em grande escala
+  const h1 = Math.sin(x * 0.008) * Math.cos(z * 0.008) * 1.2;
+  // Variação secundária leve
+  const h2 = Math.sin(x * 0.02 + 1.3) * Math.sin(z * 0.02 + 0.7) * 0.5;
+  // Micro-detalhe quase imperceptível
+  const h3 = Math.sin(x * 0.06 + z * 0.04) * 0.15;
+  return h1 + h2 + h3;
+}
+
+// Bioma baseado em posição, sem depender de altura
+function getBiome(x,z){
+  const v = Math.sin(x*0.004 + 1.7) * Math.cos(z*0.004 + 0.9);
+  if(v > 0.55) return 'swamp';
+  if(v < -0.55) return 'mountain';
+  const v2 = Math.sin(x*0.007 + z*0.005);
+  return v2 > 0 ? 'forest' : 'plains';
+}
+
+// ── MATERIALS + TEXTURAS PROCEDURAIS ───────────────────
+const _texCache={}, _matCache={};
+
+function makeTex(id, size, drawFn){
+  if(_texCache[id]) return _texCache[id];
+  const cv=document.createElement('canvas'); cv.width=cv.height=size;
+  const cx=cv.getContext('2d');
+  drawFn(cx, size);
+  const t=new THREE.CanvasTexture(cv);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  _texCache[id]=t; return t;
+}
+
+// Ruído simples para texturas
+function tn(x,y,s=1){return(Math.sin(x*s*127.1+y*s*311.7)*43758.5453)%1;}
+function smooth(x,y,s){
+  const ix=Math.floor(x*s),iy=Math.floor(y*s);
+  const fx=(x*s)%1, fy=(y*s)%1;
+  const ux=fx*fx*(3-2*fx), uy=fy*fy*(3-2*fy);
+  const a=tn(ix,iy), b=tn(ix+1,iy), c=tn(ix,iy+1), d=tn(ix+1,iy+1);
+  return a*(1-ux)*(1-uy)+b*ux*(1-uy)+c*(1-ux)*uy+d*ux*uy;
+}
+function fbm(x,y,oct=4){
+  let v=0,a=0.5,s=2;
+  for(let i=0;i<oct;i++){v+=smooth(x,y,s)*a;a*=0.5;s*=2;}
+  return v;
+}
+
+// ── TEXTURAS ────────────────────────────────────────────
+
+function texGrass(){
+  return makeTex('grass', 512, (cx,S)=>{
+    // Base: terra úmida escura
+    for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+      const n=fbm(x/S,y/S,5);
+      const r=Math.floor(20+n*18), g=Math.floor(55+n*35), b=Math.floor(10+n*12);
+      cx.fillStyle=`rgb(${r},${g},${b})`;
+      cx.fillRect(x,y,1,1);
+    }
+    // Manchas de terra exposta
+    for(let i=0;i<60;i++){
+      const px=Math.random()*S, py=Math.random()*S;
+      const r2=4+Math.random()*18;
+      const grad=cx.createRadialGradient(px,py,0,px,py,r2);
+      grad.addColorStop(0,'rgba(80,55,25,0.55)');
+      grad.addColorStop(1,'rgba(80,55,25,0)');
+      cx.fillStyle=grad; cx.beginPath();
+      cx.ellipse(px,py,r2,r2*0.6,Math.random()*Math.PI,0,Math.PI*2);
+      cx.fill();
+    }
+    // Lâminas de grama — longas e finas
+    for(let i=0;i<5000;i++){
+      const px=Math.random()*S, py=Math.random()*S;
+      const h=3+Math.random()*14;
+      const lean=(Math.random()-.5)*5;
+      const g=80+Math.floor(Math.random()*60);
+      cx.strokeStyle=`rgba(${20+Math.floor(Math.random()*30)},${g},${10+Math.floor(Math.random()*20)},${0.5+Math.random()*0.5})`;
+      cx.lineWidth=0.8;
+      cx.beginPath(); cx.moveTo(px,py); cx.lineTo(px+lean,py-h); cx.stroke();
+    }
+    // Flores minúsculas
+    for(let i=0;i<120;i++){
+      const px=Math.random()*S, py=Math.random()*S;
+      const col=Math.random()>0.5?`rgba(250,200,20,0.9)`:`rgba(220,80,80,0.85)`;
+      cx.fillStyle=col; cx.beginPath();
+      cx.arc(px,py,1.2+Math.random(),0,Math.PI*2); cx.fill();
+    }
+  });
+}
+
+function texDirt(){
+  return makeTex('dirt', 512, (cx,S)=>{
+    for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+      const n=fbm(x/S,y/S,5);
+      const r=Math.floor(90+n*40), g=Math.floor(58+n*28), b=Math.floor(22+n*20);
+      cx.fillStyle=`rgb(${r},${g},${b})`; cx.fillRect(x,y,1,1);
+    }
+    // Seixos e pedregulhos
+    for(let i=0;i<80;i++){
+      const px=Math.random()*S, py=Math.random()*S;
+      const r=2+Math.random()*7;
+      const br=70+Math.floor(Math.random()*40);
+      cx.fillStyle=`rgba(${br},${br-10},${br-20},0.6)`;
+      cx.beginPath(); cx.ellipse(px,py,r,r*0.7,Math.random()*Math.PI,0,Math.PI*2); cx.fill();
+      // Highlight
+      cx.fillStyle='rgba(200,190,160,0.2)';
+      cx.beginPath(); cx.ellipse(px-r*.2,py-r*.2,r*.4,r*.3,0,0,Math.PI*2); cx.fill();
+    }
+    // Rachaduras
+    for(let i=0;i<30;i++){
+      const px=Math.random()*S, py=Math.random()*S;
+      cx.strokeStyle='rgba(40,25,8,0.4)'; cx.lineWidth=0.7;
+      cx.beginPath(); cx.moveTo(px,py);
+      cx.lineTo(px+(Math.random()-.5)*20, py+(Math.random()-.5)*20); cx.stroke();
+    }
+  });
+}
+
+function texBark(){
+  return makeTex('bark', 256, (cx,S)=>{
+    // Base marrom rica
+    for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+      const n=fbm(x/S*2,y/S*3,4);
+      const r=Math.floor(55+n*35), g=Math.floor(32+n*22), b=Math.floor(10+n*15);
+      cx.fillStyle=`rgb(${r},${g},${b})`; cx.fillRect(x,y,1,1);
+    }
+    // Sulcos verticais de casca
+    for(let i=0;i<40;i++){
+      const px=Math.random()*S;
+      const w=1+Math.random()*3;
+      cx.strokeStyle=`rgba(20,10,3,${0.3+Math.random()*0.4})`;
+      cx.lineWidth=w;
+      cx.beginPath();
+      let cy2=0;
+      cx.moveTo(px,0);
+      while(cy2<S){
+        cx.lineTo(px+(Math.random()-.5)*4, cy2+=5+Math.random()*8);
+      }
+      cx.stroke();
+    }
+    // Nós da madeira
+    for(let i=0;i<5;i++){
+      const px=Math.random()*S, py=Math.random()*S;
+      const r=5+Math.random()*10;
+      for(let ring=r;ring>0;ring-=1.5){
+        cx.strokeStyle=`rgba(30,15,5,${0.15*(ring/r)})`;
+        cx.lineWidth=1.5;
+        cx.beginPath(); cx.ellipse(px,py,ring,ring*0.6,0,0,Math.PI*2); cx.stroke();
+      }
+    }
+    // Líquens esverdeados
+    for(let i=0;i<20;i++){
+      const px=Math.random()*S, py=Math.random()*S;
+      cx.fillStyle=`rgba(60,100,30,0.25)`;
+      cx.beginPath(); cx.arc(px,py,2+Math.random()*5,0,Math.PI*2); cx.fill();
+    }
+  });
+}
+
+function texStone(){
+  return makeTex('stone', 512, (cx,S)=>{
+    for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+      const n=fbm(x/S,y/S,6);
+      const v=Math.floor(90+n*70);
+      cx.fillStyle=`rgb(${v-5},${v},${v+8})`; cx.fillRect(x,y,1,1);
+    }
+    // Juntas entre pedras (padrão irregular)
+    cx.strokeStyle='rgba(40,40,40,0.5)'; cx.lineWidth=1.5;
+    const stones=[
+      [0,0,180,120],[180,0,320,90],[0,120,140,260],[140,120,320,200],
+      [320,0,512,150],[0,260,200,400],[200,200,512,360],[0,400,250,512],[250,360,512,512]
+    ];
+    for(const[x1,y1,x2,y2] of stones){
+      cx.beginPath();
+      cx.roundRect(x1+3,y1+3,x2-x1-6,y2-y1-6,8);
+      cx.stroke();
+      // Highlight sutil
+      const gr=cx.createLinearGradient(x1,y1,x2,y2);
+      gr.addColorStop(0,'rgba(255,255,255,0.06)');
+      gr.addColorStop(1,'rgba(0,0,0,0.08)');
+      cx.fillStyle=gr;
+      cx.beginPath(); cx.roundRect(x1+3,y1+3,x2-x1-6,y2-y1-6,8); cx.fill();
+    }
+    // Musgo nas juntas
+    for(let i=0;i<60;i++){
+      const px=Math.random()*S, py=Math.random()*S;
+      cx.fillStyle=`rgba(50,90,30,0.2)`;
+      cx.beginPath(); cx.arc(px,py,1+Math.random()*3,0,Math.PI*2); cx.fill();
+    }
+  });
+}
+
+function texLeaf(){
+  return makeTex('leaf', 256, (cx,S)=>{
+    for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+      const n=fbm(x/S*3,y/S*3,4);
+      const r=Math.floor(8+n*20), g=Math.floor(65+n*55), b=Math.floor(8+n*18);
+      cx.fillStyle=`rgb(${r},${g},${b})`; cx.fillRect(x,y,1,1);
+    }
+    // Nervuras das folhas
+    cx.strokeStyle='rgba(20,80,15,0.35)'; cx.lineWidth=0.8;
+    for(let i=0;i<20;i++){
+      const px=Math.random()*S, py=Math.random()*S;
+      cx.beginPath(); cx.moveTo(px,py);
+      cx.quadraticCurveTo(px+(Math.random()-.5)*30, py+(Math.random()-.5)*30,
+        px+(Math.random()-.5)*50, py+(Math.random()-.5)*50);
+      cx.stroke();
+    }
+    // Pontos de luz entre folhas
+    for(let i=0;i<40;i++){
+      cx.fillStyle=`rgba(150,220,80,${0.05+Math.random()*0.12})`;
+      cx.beginPath(); cx.arc(Math.random()*S,Math.random()*S,1+Math.random()*4,0,Math.PI*2); cx.fill();
+    }
+  });
+}
+
+function texWater(){
+  return makeTex('water', 256, (cx,S)=>{
+    for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+      const n=fbm(x/S*2,y/S*2,3);
+      const r=Math.floor(10+n*15), g=Math.floor(80+n*40), b=Math.floor(80+n*50);
+      cx.fillStyle=`rgb(${r},${g},${b})`; cx.fillRect(x,y,1,1);
+    }
+    // Reflexos ondulantes
+    for(let i=0;i<25;i++){
+      const py=Math.random()*S;
+      cx.strokeStyle=`rgba(180,240,220,${0.08+Math.random()*0.15})`;
+      cx.lineWidth=1+Math.random()*2;
+      cx.beginPath(); cx.moveTo(0,py);
+      for(let px=0;px<S;px+=8){
+        cx.lineTo(px, py+Math.sin(px*0.08)*4*(Math.random()+0.5));
+      }
+      cx.stroke();
+    }
+    // Brilhos pontuais
+    for(let i=0;i<50;i++){
+      cx.fillStyle=`rgba(230,255,245,${0.1+Math.random()*0.2})`;
+      cx.beginPath(); cx.arc(Math.random()*S,Math.random()*S,1+Math.random()*2,0,Math.PI*2); cx.fill();
+    }
+  });
+}
+
+function texMud(){
+  return makeTex('mud', 512, (cx,S)=>{
+    for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+      const n=fbm(x/S,y/S,5);
+      const r=Math.floor(48+n*28), g=Math.floor(30+n*18), b=Math.floor(10+n*12);
+      cx.fillStyle=`rgb(${r},${g},${b})`; cx.fillRect(x,y,1,1);
+    }
+    // Poças d'água
+    for(let i=0;i<15;i++){
+      const px=Math.random()*S, py=Math.random()*S;
+      const r=8+Math.random()*20;
+      const gr=cx.createRadialGradient(px,py,0,px,py,r);
+      gr.addColorStop(0,'rgba(30,60,50,0.55)');
+      gr.addColorStop(1,'rgba(30,60,50,0)');
+      cx.fillStyle=gr; cx.beginPath();
+      cx.ellipse(px,py,r,r*0.5,Math.random()*Math.PI,0,Math.PI*2); cx.fill();
+    }
+    // Pegadas
+    for(let i=0;i<30;i++){
+      const px=Math.random()*S, py=Math.random()*S;
+      cx.fillStyle='rgba(25,14,4,0.4)';
+      cx.beginPath(); cx.ellipse(px,py,4,2.5,Math.random()*Math.PI,0,Math.PI*2); cx.fill();
+    }
+  });
+}
+
+function texFur(ancestral=false){
+  return makeTex(ancestral?'fur_anc':'fur', 256, (cx,S)=>{
+    if(ancestral){
+      for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+        const n=fbm(x/S*3,y/S*3,4);
+        cx.fillStyle=`rgb(${Math.floor(15+n*20)},${Math.floor(5+n*10)},${Math.floor(2+n*5)})`;
+        cx.fillRect(x,y,1,1);
+      }
+      // Marcas de brasa laranja
+      for(let i=0;i<80;i++){
+        const px=Math.random()*S, py=Math.random()*S;
+        cx.strokeStyle=`rgba(220,80,10,${0.3+Math.random()*0.5})`;
+        cx.lineWidth=0.6; cx.beginPath();
+        cx.moveTo(px,py); cx.lineTo(px+(Math.random()-.5)*8,py+(Math.random()-.5)*8); cx.stroke();
+      }
+    } else {
+      for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+        const n=fbm(x/S*4,y/S*4,4);
+        const r=Math.floor(160+n*50), g=Math.floor(120+n*40), b=Math.floor(20+n*30);
+        cx.fillStyle=`rgb(${r},${g},${b})`; cx.fillRect(x,y,1,1);
+      }
+      // Pelos — traços finos
+      for(let i=0;i<3000;i++){
+        const px=Math.random()*S, py=Math.random()*S;
+        cx.strokeStyle=`rgba(80,45,5,${0.2+Math.random()*0.3})`;
+        cx.lineWidth=0.5; cx.beginPath();
+        cx.moveTo(px,py); cx.lineTo(px+(Math.random()-.5)*6,py+2+Math.random()*4); cx.stroke();
+      }
+      // Manchas de onça
+      for(let i=0;i<35;i++){
+        const px=Math.random()*S, py=Math.random()*S;
+        const r=3+Math.random()*7;
+        cx.fillStyle='rgba(40,20,0,0.5)';
+        cx.beginPath(); cx.arc(px,py,r,0,Math.PI*2); cx.fill();
+        cx.fillStyle='rgba(200,140,20,0.3)';
+        cx.beginPath(); cx.arc(px,py,r*0.5,0,Math.PI*2); cx.fill();
+      }
+    }
+  });
+}
+
+function texMountain(){
+  return makeTex('mtn', 512, (cx,S)=>{
+    for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+      const n=fbm(x/S,y/S,6);
+      const v=Math.floor(70+n*60);
+      cx.fillStyle=`rgb(${v-8},${v-5},${v})`; cx.fillRect(x,y,1,1);
+    }
+    // Fraturas rochosas
+    for(let i=0;i<50;i++){
+      const px=Math.random()*S, py=Math.random()*S;
+      cx.strokeStyle=`rgba(30,30,40,${0.2+Math.random()*0.3})`;
+      cx.lineWidth=0.8; cx.beginPath(); cx.moveTo(px,py);
+      cx.lineTo(px+(Math.random()-.5)*30, py+(Math.random()-.5)*30); cx.stroke();
+    }
+    // Cristais e veios claros
+    for(let i=0;i<20;i++){
+      const px=Math.random()*S, py=Math.random()*S;
+      cx.strokeStyle=`rgba(220,230,255,0.15)`; cx.lineWidth=1.5;
+      cx.beginPath(); cx.moveTo(px,py); cx.lineTo(px+(Math.random()-.5)*15,py+(Math.random()-.5)*15); cx.stroke();
+    }
+  });
+}
+
+// Cria material com textura procedural
+// Cria textura com repeat configurável
+function makeTexRep(id, texFn, repU=1, repV=1){
+  const t = texFn();
+  if(repU!==1||repV!==1){ const tc=t.clone(); tc.repeat.set(repU,repV); tc.needsUpdate=true; return tc; }
+  return t;
+}
+function texMat(id, texFn, rough=0.85, metal=0.05, emissive=0, opacity=1){
+  if(_matCache[id]) return _matCache[id];
+  const m=new THREE.MeshStandardMaterial({
+    map: texFn(),
+    roughness: rough,
+    metalness: metal,
+    emissive: emissive||0,
+    emissiveIntensity: emissive ? 0.7 : 0,
+    transparent: opacity<1,
+    opacity: opacity
+  });
+  _matCache[id]=m; return m;
+}
+function solidMat(id, color, rough=0.8, metal=0.05, emissive=0){
+  if(_matCache[id]) return _matCache[id];
+  const m=new THREE.MeshStandardMaterial({color, roughness:rough, metalness:metal,
+    emissive:emissive||0, emissiveIntensity:emissive?0.8:0});
+  _matCache[id]=m; return m;
+}
+
+const M={
+  get trunk()    { return texMat('trunk',   texBark,       0.92) },
+  get leafA()    { return texMat('leafA',   texLeaf,       0.85) },
+  get leafB()    { return texMat('leafB',   texLeaf,       0.85) },
+  get leafPale() { return texMat('leafPale',texLeaf,       0.88) },
+  get leafDark() { return texMat('leafDark',texLeaf,       0.90) },
+  get barkMtn()  { return texMat('barkMtn', texMountain,   0.95) },
+  get groundF()  { return texMat('groundF', texGrass,      0.98) },
+  get groundM()  { return texMat('groundM', texMountain,   0.95) },
+  get groundS()  { return texMat('groundS', texMud,        0.98) },
+  get water()    { return texMat('water',   texWater, 0.05, 0.3, 0, 0.72) },
+  get resWood()  { return texMat('resWood', texBark,       0.90) },
+  get resStone() { return texMat('resStone',texStone,      0.92) },
+  get jagFur()   { return texMat('jagFur',  ()=>texFur(false), 0.75) },
+  get jagAnc()   { return texMat('jagAnc',  ()=>texFur(true),  0.50, 0.1, 0x220800) },
+
+  // Materiais sólidos (personagens, UI, etc.)
+  get redcoat()  { return solidMat('redcoat', 0x8b1a1a, 0.65) },
+  get pants()    { return solidMat('pants',   0xc8c8b0, 0.90) },
+  get hat()      { return solidMat('hat',     0x111108, 0.80) },
+  get skinL()    { return solidMat('skinL',   0xd4a373, 0.80) },
+  get skinD()    { return solidMat('skinD',   0x5c3d28, 0.80) },
+  get skinM()    { return solidMat('skinM',   0x9b6b3c, 0.80) },
+  get ivory()    { return solidMat('ivory',   0xfdf6d8, 0.88) },
+  get primary()  { return solidMat('primary', 0xc47d1a, 0.65) },
+  get boot()     { return solidMat('boot',    0x1a1a14, 0.80) },
+  get resFood()  { return solidMat('resFood', 0xdd2222, 0.55) },
+  get resCrystal(){ return solidMat('resCrystal',0x06c8e8,0.15,0.85,0x0899b8) },
+  get glowEye()  { return solidMat('glowEye', 0xff5500, 0.05, 0, 0xff3300) },
+};
+
+// ── ENTITY BUILDERS ────────────────────────────────────
+const G={box:(w,h,d)=>new THREE.BoxGeometry(w,h,d),cyl:(rT,rB,h,s=8)=>new THREE.CylinderGeometry(rT,rB,h,s),sph:(r,s=8)=>new THREE.SphereGeometry(r,s,s),cone:(r,h,s=8)=>new THREE.ConeGeometry(r,h,s)};
+function add(parent,geo,mat,x=0,y=0,z=0,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+
+function mkTree(biome){const g=new THREE.Group();const s=0.8+Math.random()*0.6;if(biome==='mountain'){add(g,G.cyl(0.1,0.25,5,6),M.barkMtn,0,2.5,0);for(let i=0;i<3;i++)add(g,G.cone(1.2-i*0.25,1.8,6),M.leafDark,0,3.5+i*1.4,0)}else if(biome==='swamp'){add(g,G.cyl(0.4,0.6,4,8),M.trunk,0,2,0);add(g,G.sph(2,6),M.leafPale,0,4,0)}else{add(g,G.cyl(0.25,0.4,7,8),M.trunk,0,3.5,0);const lm=Math.random()>0.5?M.leafA:M.leafB;add(g,G.sph(2.5,8),lm,0,8,0);add(g,G.sph(1.5,7),lm,1.5,7,0.8);add(g,G.sph(1.7,7),lm,-1.5,7.2,-0.8)}g.scale.setScalar(s);return g}
+
+function mkSoldier(){
+  const g=new THREE.Group();
+  // Botas
+  add(g,G.box(0.14,0.18,0.16),M.boot,-0.1,0.09,0.01);
+  add(g,G.box(0.14,0.18,0.16),M.boot, 0.1,0.09,0.01);
+  // Pernas
+  const lLeg=new THREE.Group();lLeg.name='lLeg';
+  add(lLeg,G.box(0.13,0.44,0.13),M.pants,0,-0.22,0);
+  lLeg.position.set(-0.1,0.62,0);g.add(lLeg);
+  const rLeg=new THREE.Group();rLeg.name='rLeg';
+  add(rLeg,G.box(0.13,0.44,0.13),M.pants,0,-0.22,0);
+  rLeg.position.set(0.1,0.62,0);g.add(rLeg);
+  // Cinto
+  add(g,G.box(0.42,0.07,0.22),solidMat('belt',0x1a1208,0.8),0,0.86,0);
+  add(g,G.box(0.06,0.09,0.09),solidMat('buckle',0xd4a012,0.3,0.6),0,0.86,0.12);
+  // Torso — casaco vermelho com detalhes
+  const torso=new THREE.Group();torso.name='torso';
+  add(torso,G.box(0.42,0.62,0.22),M.redcoat,0,0.31,0);
+  // Gola branca
+  add(torso,G.box(0.36,0.08,0.06),solidMat('collar',0xf5f0e0,0.8),0,0.6,0.09);
+  // Botões dourados
+  for(let i=0;i<4;i++) add(torso,G.sph(0.025,5),solidMat('btn',0xd4a012,0.3,0.6),0,0.1+i*0.12,0.12);
+  // Ombreiras
+  add(torso,G.box(0.1,0.07,0.22),M.redcoat,-0.25,0.58,0);
+  add(torso,G.box(0.1,0.07,0.22),M.redcoat, 0.25,0.58,0);
+  torso.position.set(0,0.9,0);g.add(torso);
+  // Braços
+  const lArm=new THREE.Group();lArm.name='lArm';
+  add(lArm,G.box(0.11,0.42,0.11),M.redcoat,0,-0.21,0);
+  add(lArm,G.box(0.13,0.1,0.13),solidMat('cuff_l',0xf0e8d0,0.8),0,-0.42,0); // punho
+  add(lArm,G.box(0.1,0.12,0.08),M.skinL,0,-0.52,0);                          // mão
+  lArm.position.set(-0.28,1.45,0);g.add(lArm);
+  const rArm=new THREE.Group();rArm.name='rArm';
+  add(rArm,G.box(0.11,0.42,0.11),M.redcoat,0,-0.21,0);
+  add(rArm,G.box(0.13,0.1,0.13),solidMat('cuff_r',0xf0e8d0,0.8),0,-0.42,0);
+  add(rArm,G.box(0.1,0.12,0.08),M.skinL,0,-0.52,0);
+  rArm.position.set(0.28,1.45,0);g.add(rArm);
+  // Pescoço + Cabeça
+  add(g,G.cyl(0.07,0.08,0.12,8),M.skinL,0,1.56,0);
+  const head=new THREE.Group();head.name='soldierHead';
+  add(head,G.box(0.34,0.32,0.28),M.skinL,0,0,0);
+  // Rosto: olhos, sobrancelha, boca
+  add(head,G.sph(0.04,5),solidMat('eye1',0x111111,0.5),- 0.09,0.04, 0.14);
+  add(head,G.sph(0.04,5),solidMat('eye2',0x111111,0.5),  0.09,0.04, 0.14);
+  add(head,G.box(0.14,0.025,0.02),solidMat('mouth',0x8b3a2a,0.6),0,-0.08,0.14);
+  // Quepe militar
+  add(head,G.cyl(0.2,0.22,0.06,8),M.hat,0,0.18,0);   // aba
+  add(head,G.cyl(0.18,0.2,0.22,8),M.hat,0,0.30,0);   // copa
+  add(head,G.sph(0.04,6),solidMat('hatbtn',0xd4a012,0.3,0.6),0,0.43,0); // enfeite
+  // Viseira
+  add(head,G.box(0.36,0.04,0.06),M.hat,0,0.18,0.12);
+  head.position.set(0,1.64,0);g.add(head);
+  // Mosquete nas costas
+  const musket=new THREE.Group();
+  add(musket,G.box(0.04,0.95,0.04),M.resWood,0,0,0);
+  add(musket,G.cyl(0.018,0.018,0.85,5),solidMat('barrel',0x2a2a2a,0.4,0.5),0,0,0.05);
+  musket.rotation.z=0.25; musket.position.set(-0.22,1.1,-0.14);
+  g.add(musket);
+  return g;
+}
+
+function mkSurvivor(){
+  const g=new THREE.Group();
+  const skinOpts=[M.skinD,M.skinM];
+  const sk=skinOpts[Math.floor(Math.random()*2)];
+  // Cores de roupa variadas — tecidos rústicos africanos
+  const clothColors=[0x8B4513,0x5c4a1e,0x6b3a2a,0x3a5c2a,0x2a3a5c];
+  const clothCol=clothColors[Math.floor(Math.random()*clothColors.length)];
+  const cloth=solidMat('cloth_'+clothCol,clothCol,0.92);
+  // Sandálias
+  add(g,G.box(0.13,0.06,0.18),solidMat('sandal',0x5c3a10,0.9),-0.1,0.03,0.01);
+  add(g,G.box(0.13,0.06,0.18),solidMat('sandal',0x5c3a10,0.9), 0.1,0.03,0.01);
+  // Pernas
+  const lLeg=new THREE.Group();lLeg.name='lLeg';
+  add(lLeg,G.cyl(0.1,0.1,0.46,7),cloth,0,-0.23,0);
+  add(lLeg,G.cyl(0.08,0.08,0.08,6),sk,0,-0.48,0); // tornozelo
+  lLeg.position.set(-0.11,0.58,0);g.add(lLeg);
+  const rLeg=new THREE.Group();rLeg.name='rLeg';
+  add(rLeg,G.cyl(0.1,0.1,0.46,7),cloth,0,-0.23,0);
+  add(rLeg,G.cyl(0.08,0.08,0.08,6),sk,0,-0.48,0);
+  rLeg.position.set(0.11,0.58,0);g.add(rLeg);
+  // Torso — roupa larga com detalhes
+  const torso=new THREE.Group();torso.name='torso';
+  add(torso,G.box(0.38,0.58,0.22),cloth,0,0.29,0);
+  // Corda/cinto
+  add(torso,G.cyl(0.22,0.22,0.05,12),solidMat('rope',0x8B7355,0.9),0,0.02,0);
+  // Padrão decorativo no peito (faixa)
+  add(torso,G.box(0.38,0.06,0.04),solidMat('band',0xd4a012,0.7),0,0.22,0.12);
+  torso.position.set(0,0.88,0);g.add(torso);
+  // Braços com pulseiras
+  const lArm=new THREE.Group();lArm.name='lArm';
+  add(lArm,G.cyl(0.09,0.09,0.42,7),sk,0,-0.21,0);
+  add(lArm,G.cyl(0.12,0.12,0.05,8),solidMat('brac_l',0xd4a012,0.4,0.5),0,-0.38,0); // pulseira
+  add(lArm,G.box(0.09,0.11,0.07),sk,0,-0.5,0); // mão
+  lArm.position.set(-0.26,1.42,0);g.add(lArm);
+  const rArm=new THREE.Group();rArm.name='rArm';
+  add(rArm,G.cyl(0.09,0.09,0.42,7),sk,0,-0.21,0);
+  add(rArm,G.cyl(0.12,0.12,0.05,8),solidMat('brac_r',0xd4a012,0.4,0.5),0,-0.38,0);
+  add(rArm,G.box(0.09,0.11,0.07),sk,0,-0.5,0);
+  rArm.position.set(0.26,1.42,0);g.add(rArm);
+  // Pescoço + colar de contas
+  add(g,G.cyl(0.07,0.08,0.1,8),sk,0,1.54,0);
+  add(g,G.cyl(0.15,0.15,0.04,10),solidMat('necklace',0xd4a012,0.4,0.5),0,1.54,0);
+  // Cabeça
+  const head=new THREE.Group();head.name='survivorHead';
+  add(head,G.sph(0.2,10),sk,0,0,0);
+  // Feições expressivas
+  add(head,G.sph(0.036,5),solidMat('se1',0x111111,0.4),-0.07,0.05,0.17);
+  add(head,G.sph(0.036,5),solidMat('se2',0x111111,0.4), 0.07,0.05,0.17);
+  add(head,G.sph(0.018,4),solidMat('se3',0xffffff,0.2),-0.06,0.06,0.185);
+  add(head,G.sph(0.018,4),solidMat('se4',0xffffff,0.2), 0.08,0.06,0.185);
+  // Turbante / adorno de cabeça (variado)
+  const turbColors=[0xd4a012,0x8b1a1a,0x1a3a8b,0x2a6b2a];
+  const tCol=turbColors[Math.floor(Math.random()*turbColors.length)];
+  add(head,G.sph(0.22,8),solidMat('turb'+tCol,tCol,0.88),0,0.08,0);
+  add(head,G.sph(0.21,8),sk,0,0.01,0); // "buraco" no turbante (pele aparece)
+  add(head,G.cyl(0.15,0.2,0.18,8),solidMat('turb2_'+tCol,tCol,0.88),0,0.16,0);
+  head.position.set(0,1.6,0);g.add(head);
+  return g;
+}
+
+function mkCage(){const g=new THREE.Group();add(g,G.box(1.2,0.1,1.2),M.trunk,0,0,0);add(g,G.box(0.1,1.8,0.1),M.trunk,-0.55,0.9,-0.55);add(g,G.box(0.1,1.8,0.1),M.trunk,0.55,0.9,-0.55);add(g,G.box(0.1,1.8,0.1),M.trunk,-0.55,0.9,0.55);add(g,G.box(0.1,1.8,0.1),M.trunk,0.55,0.9,0.55);for(let i=-0.3;i<=0.3;i+=0.3){add(g,G.box(0.04,1.8,0.04),M.resStone,i,0.9,0.55);add(g,G.box(0.04,1.8,0.04),M.resStone,i,0.9,-0.55);add(g,G.box(0.04,1.8,0.04),M.resStone,0.55,0.9,i);add(g,G.box(0.04,1.8,0.04),M.resStone,-0.55,0.9,i)}add(g,G.box(1.2,0.1,1.2),M.trunk,0,1.8,0);return g}
+
+function mkSpear(){const g=new THREE.Group();add(g,G.cyl(0.03,0.03,3,6),M.trunk,0,0,0);add(g,G.cone(0.08,0.4,4),M.resStone,0,1.7,0);return g}
+
+function mkHut(){const g=new THREE.Group();add(g,G.box(4,4,4),M.trunk,0,2,0);add(g,G.cone(3.5,3,4),M.leafPale,0,5.5,0,0,Math.PI/4,0);add(g,G.box(1,2,0.1),M.trunk,0,1,2.05);return g}
+
+function mkBrokenHut(){const g=new THREE.Group();for(let i=0;i<8;i++){const b=add(g,G.box(0.3,4,0.3),M.trunk,(Math.random()-.5)*4,0,(Math.random()-.5)*4);b.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3)}return g}
+
+function mkResource(type){const g=new THREE.Group();if(type===0)add(g,G.cyl(0.15,0.15,0.7,8),M.resWood,0,0,0,Math.PI/2,0,0);else if(type===1)add(g,G.sph(0.25,8),M.resFood,0,0,0);else if(type===2)add(g,G.cyl(0.1,0.15,0.6,4),M.resCrystal,0,0,0);else add(g,G.sph(0.35,7),M.resStone,0,0,0);return g}
+
+function mkJaguar(ancestral=false){
+  const g=new THREE.Group();
+  const fur=ancestral?M.jagAnc:M.jagFur;
+  add(g,G.box(0.8,0.35,0.3),fur,0,0.3,0);
+  const head=new THREE.Group();head.name='head';
+  add(head,G.box(0.28,0.28,0.28),fur,0,0,0);
+  if(ancestral){add(head,G.sph(0.05,6),M.glowEye,0.15,0.05,0.14);add(head,G.sph(0.05,6),M.glowEye,0.15,0.05,-0.14)}
+  head.position.set(0.45,0.45,0);g.add(head);
+  const tail=new THREE.Group();tail.name='tail';
+  add(tail,G.box(0.5,0.06,0.06),fur,-0.25,0,0);
+  tail.position.set(-0.4,0.35,0);g.add(tail);
+  const legNames=['lFront','rFront','lBack','rBack'];
+  let li=0;
+  for(let x of[0.3,-0.3])for(let z of[0.12,-0.12]){
+    const l=new THREE.Group();l.name=legNames[li++];
+    add(l,G.box(0.12,0.35,0.12),fur,0,-0.15,0);
+    l.position.set(x,0.3,z);g.add(l);
+  }
+  g.scale.setScalar(ancestral?2.5:1);
+  return g;
+}
+
+function mkBoat(){const g=new THREE.Group();add(g,G.box(3,0.8,7),M.trunk,0,0.4,0);add(g,G.box(3.2,1.2,0.5),M.trunk,0,0.6,3.5);add(g,G.box(3.2,1.2,0.5),M.trunk,0,0.6,-3.5);add(g,G.box(0.4,1.4,7.5),M.trunk,1.7,0.7,0);add(g,G.box(0.4,1.4,7.5),M.trunk,-1.7,0.7,0);add(g,G.cyl(0.15,0.15,8,8),M.trunk,0,4,0);add(g,G.box(4.5,4,0.1),M.ivory,0,5,0.2);return g}
+
+function mkTotem(){const g=new THREE.Group();add(g,G.cyl(1.2,1.5,0.5,6),M.barkMtn,0,0.25,0);add(g,G.cyl(0.8,1,4.5,6),M.barkMtn,0,2.5,0);for(let i=0;i<3;i++)add(g,G.box(0.6,0.1,1.8),M.resCrystal,0,1.5+i*1.2,0,0,i*1.2,0);const cg=new THREE.Group();cg.name='floatCrystal';add(cg,G.cyl(0.1,0.6,1.5,4),M.resCrystal,0,0,0);cg.position.set(0,5.8,0);g.add(cg);return g}
+
+function mkElder(){const g=new THREE.Group();add(g,G.cyl(0.25,0.35,1.6,6),M.ivory,0,0.8,0);add(g,G.sph(0.22,8),M.skinD,0,1.7,0);const st=new THREE.Group();add(st,G.cyl(0.04,0.04,2.4,6),M.trunk,0,0,0);const gem=add(st,G.sph(0.12,6),M.resCrystal,0,1.3,0);gem.name='staffGem';st.position.set(0.45,1,0.3);g.add(st);return g}
+
+function mkPrison(){const g=new THREE.Group();add(g,G.box(12,8,12),M.barkMtn,0,4,0);add(g,G.box(4,6,0.5),M.trunk,0,3,6.05);for(let x of[-4,4]){add(g,G.box(2,2,0.4),M.resStone,x,5,6.05);for(let i=-0.6;i<=0.4;i+=0.4)add(g,G.box(0.05,2,0.1),M.hat,x+i,5,6.15)}add(g,G.cyl(8,10,3,4),M.trunk,0,9.5,0,0,Math.PI/4,0);return g}
+
+function mkArenaMarker(){const g=new THREE.Group();add(g,G.cyl(1.5,1.8,5,6),M.barkMtn,0,2.5,0);add(g,G.cone(0.5,1.5,4),M.resStone,0,5.5,0);return g}
+
+function mkGrassTuft(){
+  const g=new THREE.Group();
+  const h=0.25+Math.random()*0.5;
+  const cnt=3+Math.floor(Math.random()*4);
+  for(let i=0;i<cnt;i++){
+    const b=new THREE.Mesh(G.cone(0.04+Math.random()*0.03,h,3),
+      Math.random()>0.5?M.leafA:M.leafB);
+    b.position.set((Math.random()-.5)*.3,h/2,(Math.random()-.5)*.3);
+    b.rotation.set((Math.random()-.5)*.6,Math.random()*Math.PI,(Math.random()-.5)*.4);
+    b.castShadow=true; g.add(b);
+  }
+  return g;
+}
+
+// Cogumelo — chapéu + caule, 4 variantes de cor
+function mkMushroom(){
+  const g=new THREE.Group();
+  const capColors=[0xc0392b,0xe67e22,0x8e44ad,0xf1c40f];
+  const capCol=capColors[Math.floor(Math.random()*capColors.length)];
+  const capMat=solidMat('mushCap_'+capCol,capCol,0.75);
+  const stemMat=solidMat('mushStem',0xf5f0e0,0.9);
+  const h=0.2+Math.random()*0.5;
+  const r=0.1+Math.random()*0.18;
+  // Caule
+  add(g,G.cyl(r*.45,r*.55,h,7),stemMat,0,h/2,0);
+  // Chapéu abaulado
+  add(g,G.sph(r,7),capMat,0,h+r*.55,0);
+  // Borda do chapéu
+  add(g,G.cyl(r*1.35,r*.8,r*.35,8),capMat,0,h+r*.18,0);
+  // Pintas brancas
+  for(let i=0;i<4;i++){
+    const a=i/4*Math.PI*2;
+    const spot=new THREE.Mesh(G.sph(r*.12,5),solidMat('spot',0xffffff,0.7));
+    spot.position.set(Math.sin(a)*r*.65,h+r*.75,Math.cos(a)*r*.65);
+    g.add(spot);
+  }
+  g.scale.setScalar(0.7+Math.random()*0.6);
+  g.rotation.y=Math.random()*Math.PI*2;
+  return g;
+}
+
+// Grupo de cogumelos (2-4 juntos)
+function mkMushroomCluster(){
+  const g=new THREE.Group();
+  const cnt=2+Math.floor(Math.random()*3);
+  for(let i=0;i<cnt;i++){
+    const m=mkMushroom();
+    m.position.set((Math.random()-.5)*.8,0,(Math.random()-.5)*.8);
+    g.add(m);
+  }
+  return g;
+}
+
+// Flor com pétalas detalhadas
+function mkFlower(){
+  const g=new THREE.Group();
+  const petalColors=[0xe74c3c,0xe91e8b,0x9b59b6,0xf39c12,0xffffff,0x3498db];
+  const pCol=petalColors[Math.floor(Math.random()*petalColors.length)];
+  const pMat=solidMat('petal_'+pCol,pCol,0.7);
+  const stemH=0.15+Math.random()*0.35;
+  // Caule fino com leve curvatura
+  add(g,G.cyl(0.015,0.02,stemH,5),solidMat('fstem',0x2d7a2d,0.9),0,stemH/2,0);
+  // Folha no caule
+  add(g,G.box(0.1,0.04,0.06),solidMat('fleaf',0x228B22,0.85),0.04,stemH*.45,0.02);
+  // Pétalas ao redor do centro
+  const petalCnt=5+Math.floor(Math.random()*3);
+  for(let i=0;i<petalCnt;i++){
+    const a=i/petalCnt*Math.PI*2;
+    const petal=new THREE.Mesh(G.sph(0.055,5),pMat);
+    petal.scale.set(1,0.4,0.7);
+    petal.position.set(Math.sin(a)*0.07,stemH+0.01,Math.cos(a)*0.07);
+    petal.castShadow=true; g.add(petal);
+  }
+  // Centro amarelo
+  add(g,G.sph(0.04,6),solidMat('fcenter',0xf9ca24,0.5),0,stemH+0.01,0);
+  g.rotation.y=Math.random()*Math.PI*2;
+  return g;
+}
+
+// Tronco caído com musgo
+function mkFallenLog(){
+  const g=new THREE.Group();
+  const len=1.8+Math.random()*2.5;
+  const r=0.12+Math.random()*0.1;
+  // Tronco principal
+  add(g,G.cyl(r*.8,r,len,8),M.trunk,0,0,0,0,0,Math.PI/2);
+  // Musgo sobre o tronco
+  for(let i=0;i<6;i++){
+    const mx=(Math.random()-.5)*len*.8;
+    const mossM=solidMat('moss',0x3a7a2a,0.95);
+    const mossP=new THREE.Mesh(G.sph(r*.6+Math.random()*.15,5),mossM);
+    mossP.position.set(mx,r*.5+Math.random()*.1,0);
+    mossP.scale.set(1,0.4,0.9);
+    mossP.castShadow=true; g.add(mossP);
+  }
+  // Fungos na lateral
+  for(let i=0;i<3;i++){
+    const fx=(Math.random()-.5)*len*.7;
+    const fung=new THREE.Group();
+    add(fung,G.cyl(0.04,0.04,0.08,5),solidMat('fstm2',0xd4b483,0.9),0,0,0);
+    add(fung,G.sph(0.1,5),solidMat('fcp2',0xd35400,0.8),0,0.1,0);
+    fung.position.set(fx,r*.3,r*.7);
+    fung.rotation.z=Math.PI/2+Math.random()*.4;
+    g.add(fung);
+  }
+  g.rotation.y=Math.random()*Math.PI*2;
+  return g;
+}
+
+// Pedra musgosa
+function mkMossyRock(){
+  const g=new THREE.Group();
+  const s=0.25+Math.random()*0.55;
+  const rock=new THREE.Mesh(G.sph(s,6),M.resStone);
+  rock.scale.set(1,0.65+Math.random()*.3,0.9+Math.random()*.2);
+  rock.castShadow=true; rock.receiveShadow=true;
+  g.add(rock);
+  // Musgo no topo
+  const mossTop=new THREE.Mesh(G.sph(s*.7,5),solidMat('mossR',0x3d8c30,0.95));
+  mossTop.position.y=s*.35;
+  mossTop.scale.set(1,0.3,1);
+  mossTop.castShadow=true; g.add(mossTop);
+  // Líquens coloridos
+  for(let i=0;i<3;i++){
+    const lc=[0x7daa45,0xa0c050,0x5a9e40][i];
+    const lichen=new THREE.Mesh(G.sph(s*.18,4),solidMat('lich_'+i,lc,0.9));
+    lichen.position.set((Math.random()-.5)*s,.5*s*(Math.random()),(Math.random()-.5)*s);
+    lichen.scale.set(1.2,0.25,1.2); g.add(lichen);
+  }
+  g.rotation.y=Math.random()*Math.PI*2;
+  return g;
+}
+
+// Pedra pequena de chão (sem musgo)
+function mkPebble(){
+  const g=new THREE.Group();
+  const s=0.05+Math.random()*0.18;
+  const m=new THREE.Mesh(G.sph(s,5),M.resStone);
+  m.scale.set(1,0.5,1.1); m.castShadow=true; g.add(m);
+  return g;
+}
+
+// ── GAME STATE ─────────────────────────────────────────
+const QUILOMBO={x:120,z:-120};
+const BOAT_POS={x:160,z:-160};
+const NEW_ISLAND={x:2000,z:2000};
+const ELDER_POS={x:2200,z:2050};
+const BOSS_ARENA={x:2150,z:2150};
+const PRISON_POS={x:2500,z:2500};
+
+const PHASES=['RESCUE','GATHER','EXPLORE','REBUILD','DEFEND','WIN','NEW_ISLAND','COLLECT_CRYSTALS','FINAL_HUNT','GET_KEY','MISSION_EMERALD_1','MISSION_EMERALD_2','MISSION_EMERALD_3','BUY_MAP','PRISON_DISCOVERY','CELEBRATION','VICTORY'];
+const PHASE_LABELS={RESCUE:'Fase: Resgate',GATHER:'Fase: Coleta',EXPLORE:'Fase: Exploração',REBUILD:'Fase: Reconstrução',DEFEND:'Fase: Defesa',WIN:'Fase: Partida',NEW_ISLAND:'Nova Terra',COLLECT_CRYSTALS:'Coletando Cristais',FINAL_HUNT:'Caçada Final',GET_KEY:'Obteve a Chave',MISSION_EMERALD_1:'Missão Esmeralda I',MISSION_EMERALD_2:'Missão Esmeralda II',MISSION_EMERALD_3:'Missão Esmeralda III',BUY_MAP:'Obtendo o Mapa',PRISON_DISCOVERY:'A Prisão',CELEBRATION:'Celebração',VICTORY:'Vitória'};
+
+let phase='RESCUE';
+let hp=100,energy=100,food=100;
+let inv=[0,0,0,0];
+let survFound=0;
+let hutsRebuilt=0;
+let defenseTimer=45;
+let isDead=false,isVictory=false,isStarted=false,isTransitioning=false;
+let bossHpVal=null;
+let hasKey=false,emeraldCount=0,hasMap=false,echoesFound=0;
+let rescueProgress=0;
+let nearSurvivor=false;
+
+const player={x:0,y:5,z:0,vy:0,yaw:0,pitch:0,distance:0};
+const stats={hp:100,energy:100,food:100};
+const ikeys={};
+const attackState={isAttacking:false,cooldown:0};
+let spearMesh=null;
+
+// THREE
+let scene,renderer,camera;
+const chunksMap=new Map();
+const ents=[];
+let fireflies=null;
+
+// ── UI HELPERS ─────────────────────────────────────────
+function showNotif(msg){
+  const wrap=document.getElementById('notif-wrap');
+  const el=document.createElement('div');
+  el.className='notif';el.textContent=msg;
+  wrap.appendChild(el);
+  setTimeout(()=>el.remove(),5000);
+}
+
+function updateHUD(){
+  document.getElementById('bar-hp').style.width=Math.max(0,stats.hp)+'%';
+  document.getElementById('bar-en').style.width=Math.max(0,stats.energy)+'%';
+  document.getElementById('bar-food').style.width=Math.max(0,stats.food)+'%';
+  document.getElementById('val-hp').textContent=Math.round(stats.hp);
+  document.getElementById('val-en').textContent=Math.round(stats.energy);
+  document.getElementById('val-food').textContent=Math.round(stats.food);
+  document.getElementById('inv0').textContent=inv[0];
+  document.getElementById('inv1').textContent=inv[1];
+  document.getElementById('inv2').textContent=inv[2];
+  document.getElementById('inv3').textContent=inv[3];
+  document.getElementById('surv-count').textContent=survFound;
+  document.getElementById('dist-val').textContent=Math.round(player.distance)+'m';
+  document.getElementById('phase-label').textContent=PHASE_LABELS[phase]||phase;
+
+  // Boss HP
+  const bossHud=document.getElementById('boss-hud');
+  if(bossHpVal!==null&&phase==='FINAL_HUNT'){bossHud.style.display='block';document.getElementById('boss-fill').style.width=(bossHpVal/10*100)+'%'}else bossHud.style.display='none';
+
+  // Rescue
+  const rescHud=document.getElementById('rescue-hud');
+  if(nearSurvivor){rescHud.style.display='flex';document.getElementById('rescue-fill').style.width=rescueProgress+'%'}else rescHud.style.display='none';
+
+  // Defense timer
+  const defHud=document.getElementById('hud-defense');
+  if(phase==='DEFEND'){defHud.style.display='block';document.getElementById('def-timer').textContent=Math.ceil(defenseTimer)}else defHud.style.display='none';
+
+  // Key / map
+  document.getElementById('key-wrap').style.display=hasKey?'flex':'none';
+  document.getElementById('map-wrap').style.display=hasMap?'flex':'none';
+
+  // Emeralds
+  const emWrap=document.getElementById('em-wrap');
+  if(phase==='MISSION_EMERALD_1'||phase==='MISSION_EMERALD_2'||phase==='MISSION_EMERALD_3'||phase==='BUY_MAP'||emeraldCount>0){
+    emWrap.style.display='block';
+    for(let i=0;i<3;i++)document.getElementById('em'+i).className='em-dot'+(i<emeraldCount?' active':'');
+  }else emWrap.style.display='none';
+
+  // Compass
+  const tp=getTargetPos();
+  const dx=tp.x-player.x,dz=tp.z-player.z;
+  const dist=Math.sqrt(dx*dx+dz*dz);
+  document.getElementById('compass-dist').textContent=Math.round(dist)+'m';
+  const ang=Math.atan2(dx,dz)*180/Math.PI+player.yaw*180/Math.PI+180;
+  document.getElementById('compass-needle').setAttribute('transform',`rotate(${ang},27,27)`);
+
+  // Mission text
+  setMissionText();
+}
+
+function getTargetPos(){
+  if(phase==='WIN')return BOAT_POS;
+  if(phase==='NEW_ISLAND')return NEW_ISLAND;
+  if(phase==='FINAL_HUNT')return BOSS_ARENA;
+  if(phase==='MISSION_EMERALD_2')return ELDER_POS;
+  if(phase==='BUY_MAP')return NEW_ISLAND;
+  if(phase==='PRISON_DISCOVERY')return PRISON_POS;
+  if(phase==='CELEBRATION')return NEW_ISLAND;
+  return QUILOMBO;
+}
+
+function getTargetDist(){const tp=getTargetPos();const dx=tp.x-player.x,dz=tp.z-player.z;return Math.sqrt(dx*dx+dz*dz)}
+
+const MISSIONS={
+  RESCUE:'Resgate nossos irmãos presos na mata. Pressione E próximo às jaulas.',
+  GATHER:'Colete madeira (🪵) e pedra (🪨) suficientes para reconstruir.',
+  EXPLORE:'Siga a bússola até as ruínas do Quilombo.',
+  REBUILD:'Reconstrua as 3 cabanas usando madeira e pedra.',
+  DEFEND:'Defenda o Quilombo por 45 segundos!',
+  WIN:'Corra para o barco à beira do rio!',
+  NEW_ISLAND:'Uma nova terra nos aguarda. Siga a bússola.',
+  COLLECT_CRYSTALS:'Colete 5 cristais azuis espalhados pela ilha.',
+  FINAL_HUNT:'Enfrente o Jaguar Ancestral na arena sagrada.',
+  GET_KEY:'Você obteve a Chave Misteriosa!',
+  MISSION_EMERALD_1:'Colete madeira e pedra para provar seu valor.',
+  MISSION_EMERALD_2:'Encontre os 3 Totens Ancestrais e converse com o Ancião.',
+  MISSION_EMERALD_3:'Liberte mais 3 irmãos aprisionados.',
+  BUY_MAP:'Retorne ao centro da ilha para obter o Mapa.',
+  PRISON_DISCOVERY:'Elimine os guardas e liberte os prisioneiros.',
+  CELEBRATION:'Guie seu povo ao Novo Quilombo!',
+  VICTORY:'Liberdade conquistada!'
+};
+function setMissionText(){document.getElementById('mission-text').textContent=MISSIONS[phase]||'Explore a floresta.'}
+
+// ── PHASE TRANSITIONS ──────────────────────────────────
+function checkPhase(){
+  if(phase==='RESCUE'&&survFound>=8){setPhase('GATHER');showNotif('POVOS UNIDOS: Agora precisamos de suprimentos!')}
+  else if(phase==='GATHER'&&inv[0]>=15&&inv[3]>=10){setPhase('EXPLORE');showNotif('RECURSOS PRONTOS: Siga para o Quilombo!')}
+  else if(phase==='EXPLORE'&&getTargetDist()<15){setPhase('REBUILD');showNotif('RUÍNAS AVISTADAS: Reconstrua as cabanas!')}
+  else if(phase==='REBUILD'&&hutsRebuilt>=3){setPhase('DEFEND');showNotif('ATAQUE! Defenda o Quilombo!')}
+  else if(phase==='DEFEND'&&defenseTimer<=0){setPhase('WIN');showNotif('BARCO PRONTO! Corra para o rio!');spawnBoat()}
+  else if(phase==='WIN'&&getTargetDist()<8){transitionToNewIsland()}
+  else if(phase==='NEW_ISLAND'&&getTargetDist()<15){setPhase('COLLECT_CRYSTALS');showNotif('COLETE OS CRISTAIS AZUIS!')}
+  else if(phase==='COLLECT_CRYSTALS'&&inv[2]>=5){setPhase('FINAL_HUNT');showNotif('ARENA ABERTA!');spawnBossArena()}
+  else if(phase==='MISSION_EMERALD_1'&&inv[0]>=10&&inv[3]>=10){emeraldCount=1;setPhase('MISSION_EMERALD_2');showNotif('PRIMEIRA ESMERALDA OBTIDA!');spawnElder();spawnEchoes()}
+  else if(phase==='MISSION_EMERALD_3'&&survFound>=3){emeraldCount=3;setPhase('BUY_MAP');showNotif('TODAS AS ESMERALDAS COLETADAS!')}
+  else if(phase==='BUY_MAP'&&getTargetDist()<15){hasMap=true;setPhase('PRISON_DISCOVERY');survFound=0;showNotif('MAPA OBTIDO: Rumo à Prisão!')}
+  else if(phase==='PRISON_DISCOVERY'){
+    const guards=ents.filter(e=>e.type==='soldier'&&Math.sqrt(Math.pow(e.x-PRISON_POS.x,2)+Math.pow(e.z-PRISON_POS.z,2))<35);
+    if(guards.length===0&&survFound>=5){setPhase('CELEBRATION');showNotif('LIBERDADE! Guie seu povo!');spawnCelebrants()}
+  }
+  else if(phase==='CELEBRATION'&&getTargetDist()<15){isVictory=true;setPhase('VICTORY');showScreen('win')}
+}
+
+function setPhase(p){phase=p}
+
+// ── SPAWNERS ───────────────────────────────────────────
+function spawnBoat(){const b=mkBoat();const by=getWorldHeight(BOAT_POS.x,BOAT_POS.z);b.position.set(BOAT_POS.x,by,BOAT_POS.z);b.rotation.y=Math.PI/4;scene.add(b);ents.push({mesh:b,type:'boat',x:BOAT_POS.x,y:by,z:BOAT_POS.z})}
+function spawnElder(){const e=mkElder();const ey=getWorldHeight(ELDER_POS.x,ELDER_POS.z);e.position.set(ELDER_POS.x,ey,ELDER_POS.z);scene.add(e);ents.push({mesh:e,type:'elder',x:ELDER_POS.x,y:ey,z:ELDER_POS.z,moveTime:0})}
+function spawnEchoes(){const lore=['LEI 10.639: O ensino da cultura afro-brasileira é nossa herança de direito.','LEI 11.645: Nossas raízes indígenas são o alicerce deste solo sagrado.','ZUMBI E DANDARA: Resistir não é apenas lutar, é lembrar de quem fomos.'];for(let i=0;i<3;i++){const angle=(i/3)*Math.PI*2;const ex=ELDER_POS.x+Math.sin(angle)*35;const ez=ELDER_POS.z+Math.cos(angle)*35;const ey=getWorldHeight(ex,ez);const t=mkTotem();t.position.set(ex,ey,ez);t.rotation.y=-angle;scene.add(t);ents.push({mesh:t,type:'echo',x:ex,y:ey,z:ez,lore:lore[i],id:'echo_'+i})}}
+function spawnBossArena(){for(let i=0;i<8;i++){const a=(i/8)*Math.PI*2;const sx=BOSS_ARENA.x+Math.sin(a)*25;const sz=BOSS_ARENA.z+Math.cos(a)*25;const sy=getWorldHeight(sx,sz);const stone=mkArenaMarker();stone.position.set(sx,sy,sz);stone.rotation.y=-a;scene.add(stone)}const jag=mkJaguar(true);const jy=getWorldHeight(BOSS_ARENA.x,BOSS_ARENA.z);jag.position.set(BOSS_ARENA.x,jy,BOSS_ARENA.z);scene.add(jag);ents.push({mesh:jag,type:'jaguar',isAncestral:true,x:BOSS_ARENA.x,y:jy,z:BOSS_ARENA.z,health:10,moveTime:0})}
+function spawnCelebrants(){for(let i=0;i<5;i++){const s=mkSurvivor();const ox=player.x+(i-2)*3,oz=player.z+(i-2)*3;const sy=getWorldHeight(ox,oz);s.position.set(ox,sy,oz);scene.add(s);ents.push({mesh:s,type:'survivor',isFollowing:true,x:ox,y:sy,z:oz,moveTime:0,rescueProgress:0})}}
+
+function transitionToNewIsland(){if(isTransitioning)return;isTransitioning=true;showNotif('PARTINDO PARA O NOVO HORIZONTE...');const fo=document.getElementById('fade-overlay');fo.classList.add('active');setTimeout(()=>{player.x=NEW_ISLAND.x-100;player.z=NEW_ISLAND.z-100;player.y=getWorldHeight(player.x,player.z)+1.8;setPhase('NEW_ISLAND');isTransitioning=false;fo.classList.remove('active');showNotif('TERRA AVISTADA!');for(const[key,data]of chunksMap.entries()){scene.remove(data.mesh);data.decs.forEach(d=>scene.remove(d))}chunksMap.clear();ents.length=0},3000)}
+
+// ── CHUNK SYSTEM ───────────────────────────────────────
+function loadChunk(cx,cz){
+  const key=`${cx},${cz}`;
+  if(chunksMap.has(key))return;
+  const ox=cx*CHUNK_SIZE,oz=cz*CHUNK_SIZE;
+  const decs=[];
+  const geo=new THREE.PlaneGeometry(CHUNK_SIZE,CHUNK_SIZE,24,24);
+  geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++){const px=ox+pos.getX(i);const pz=oz+pos.getZ(i);pos.setY(i,getWorldHeight(px,pz))}
+  geo.computeVertexNormals();
+  const biome=getBiome(ox+CHUNK_SIZE/2,oz+CHUNK_SIZE/2);
+  // Clone material por chunk para repeat independente
+  const baseMat=biome==='river'?M.groundS:(biome==='mountain'?M.groundM:M.groundF);
+  const mat=baseMat.clone();
+  if(mat.map){
+    mat.map=mat.map.clone();
+    mat.map.repeat.set(6,6); // repete a textura 6x por chunk → detalhamento alto
+    mat.map.needsUpdate=true;
+  }
+  const mesh=new THREE.Mesh(geo,mat);
+  mesh.position.set(ox+CHUNK_SIZE/2,0,oz+CHUNK_SIZE/2);
+  mesh.receiveShadow=true;
+  scene.add(mesh);
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(CHUNK_SIZE,CHUNK_SIZE),M.water);
+  water.rotation.x=-Math.PI/2;
+  water.position.set(ox+CHUNK_SIZE/2,-0.7,oz+CHUNK_SIZE/2);
+  scene.add(water);decs.push(water);
+
+  const seed=Math.abs(cx*13+cz*7);
+  const pr=i=>Math.abs((Math.sin(seed+i)*10000)%1);
+
+  // Árvores
+  for(let i=0;i<22;i++){
+    const tx=ox+pr(i)*CHUNK_SIZE, tz=oz+pr(i+1)*CHUNK_SIZE;
+    const ty=getWorldHeight(tx,tz);
+    if(ty>-0.5){const t=mkTree(biome);t.position.set(tx,ty,tz);scene.add(t);decs.push(t)}
+  }
+  // Grama — densa em floresta/campo
+  if(biome==='forest'||biome==='plains'||biome==='swamp'){
+    for(let i=0;i<60;i++){
+      const gx=ox+pr(500+i)*CHUNK_SIZE, gz=oz+pr(501+i)*CHUNK_SIZE;
+      const gy=getWorldHeight(gx,gz);
+      if(gy>-0.4){const tuft=mkGrassTuft();tuft.position.set(gx,gy,gz);scene.add(tuft);decs.push(tuft)}
+    }
+  }
+  // Flores — espalhadas pelo campo e floresta
+  if(biome==='plains'||biome==='forest'){
+    for(let i=0;i<30;i++){
+      const fx=ox+pr(600+i)*CHUNK_SIZE, fz=oz+pr(601+i)*CHUNK_SIZE;
+      const fy=getWorldHeight(fx,fz);
+      if(fy>-0.4){const fl=mkFlower();fl.position.set(fx,fy,fz);scene.add(fl);decs.push(fl)}
+    }
+  }
+  // Cogumelos — sombra de florestas e pântanos
+  if(biome==='forest'||biome==='swamp'){
+    for(let i=0;i<12;i++){
+      const mx=ox+pr(700+i)*CHUNK_SIZE, mz=oz+pr(701+i)*CHUNK_SIZE;
+      const my=getWorldHeight(mx,mz);
+      if(my>-0.4){
+        const mush=pr(702+i)>0.5?mkMushroomCluster():mkMushroom();
+        mush.position.set(mx,my,mz);scene.add(mush);decs.push(mush);
+      }
+    }
+  }
+  // Troncos caídos — floresta e montanha
+  if(biome==='forest'||biome==='mountain'){
+    for(let i=0;i<5;i++){
+      const lx=ox+pr(800+i)*CHUNK_SIZE, lz=oz+pr(801+i)*CHUNK_SIZE;
+      const ly=getWorldHeight(lx,lz);
+      if(ly>-0.4){const log=mkFallenLog();log.position.set(lx,ly+.05,lz);scene.add(log);decs.push(log)}
+    }
+  }
+  // Pedras musgosas — montanha e floresta
+  if(biome==='mountain'||biome==='forest'){
+    for(let i=0;i<10;i++){
+      const rx=ox+pr(900+i)*CHUNK_SIZE, rz=oz+pr(901+i)*CHUNK_SIZE;
+      const ry=getWorldHeight(rx,rz);
+      if(ry>-0.4){const rock=mkMossyRock();rock.position.set(rx,ry,rz);scene.add(rock);decs.push(rock)}
+    }
+  }
+  // Seixos pequenos — espalhados em todos os biomas
+  for(let i=0;i<25;i++){
+    const px=ox+pr(950+i)*CHUNK_SIZE, pz=oz+pr(951+i)*CHUNK_SIZE;
+    const py=getWorldHeight(px,pz);
+    if(py>-0.5){const pb=mkPebble();pb.position.set(px,py,pz);scene.add(pb);decs.push(pb)}
+  }
+  for(let i=0;i<10;i++){const rx=ox+pr(100+i)*CHUNK_SIZE;const rz=oz+pr(101+i)*CHUNK_SIZE;const ry=getWorldHeight(rx,rz);if(ry>-0.5){const sub=Math.floor(pr(102+i)*4);const res=mkResource(sub);res.position.set(rx,ry+0.3,rz);scene.add(res);ents.push({mesh:res,type:'resource',x:rx,y:ry,z:rz,subType:sub,chunkKey:key})}}
+  for(let j=0;j<5;j++){const ex=ox+pr(200+j)*CHUNK_SIZE;const ez=oz+pr(201+j)*CHUNK_SIZE;const ey=getWorldHeight(ex,ez);const roll=pr(202+j);if(ey>-0.5){if(roll>0.95){const s=mkSoldier();s.position.set(ex,ey,ez);scene.add(s);ents.push({mesh:s,type:'soldier',x:ex,y:ey,z:ez,chunkKey:key,moveTime:0})}else if(roll>0.90){const s=mkSurvivor();s.position.set(ex,ey,ez);scene.add(s);const cage=mkCage();cage.position.set(ex,ey,ez);scene.add(cage);ents.push({mesh:s,cageMesh:cage,type:'survivor',x:ex,y:ey,z:ez,chunkKey:key,moveTime:0,rescueProgress:0})}}}
+  if(Math.abs(ox-QUILOMBO.x)<50&&Math.abs(oz-QUILOMBO.z)<50){for(let i=0;i<3;i++){const hx=QUILOMBO.x+(i-1)*15;const hz=QUILOMBO.z+(i%2)*5;const hy=getWorldHeight(hx,hz);const h=mkBrokenHut();h.position.set(hx,hy,hz);scene.add(h);ents.push({mesh:h,type:'hut_ruin',x:hx,y:hy,z:hz,id:i,chunkKey:key})}}
+  if(Math.abs(ox-PRISON_POS.x)<50&&Math.abs(oz-PRISON_POS.z)<50){const py=getWorldHeight(PRISON_POS.x,PRISON_POS.z);const p=mkPrison();p.position.set(PRISON_POS.x,py,PRISON_POS.z);scene.add(p);ents.push({mesh:p,type:'prison',x:PRISON_POS.x,y:py,z:PRISON_POS.z,chunkKey:key});for(let i=0;i<5;i++){const a=(i/5)*Math.PI*2;const rx=PRISON_POS.x+Math.sin(a)*12;const rz=PRISON_POS.z+Math.cos(a)*12;const ry=getWorldHeight(rx,rz);if(i<3){const s=mkSoldier();s.position.set(rx,ry,rz);scene.add(s);ents.push({mesh:s,type:'soldier',x:rx,y:ry,z:rz,moveTime:0,chunkKey:key})}else{const s=mkSurvivor();const cage=mkCage();s.position.set(rx,ry,rz);cage.position.set(rx,ry,rz);scene.add(s);scene.add(cage);ents.push({mesh:s,cageMesh:cage,type:'survivor',x:rx,y:ry,z:rz,moveTime:0,chunkKey:key,rescueProgress:0})}}}
+  chunksMap.set(key,{mesh,decs});
+}
+
+function cleanupChunks(){
+  const pcx=Math.floor(player.x/CHUNK_SIZE);
+  const pcz=Math.floor(player.z/CHUNK_SIZE);
+  for(const[key,data]of chunksMap.entries()){
+    const[cx,cz]=key.split(',').map(Number);
+    if(Math.abs(cx-pcx)>3||Math.abs(cz-pcz)>3){
+      scene.remove(data.mesh);
+      data.decs.forEach(d=>scene.remove(d));
+      data.mesh.geometry.dispose();
+      for(let i=ents.length-1;i>=0;i--){
+        const e=ents[i];
+        if(e.chunkKey===key&&e.type!=='boat'&&!e.isAncestral&&e.type!=='elder'){
+          scene.remove(e.mesh);if(e.cageMesh)scene.remove(e.cageMesh);
+          ents.splice(i,1);
+        }
+      }
+      chunksMap.delete(key);
+    }
+  }
+}
+
+// ── INIT THREE ─────────────────────────────────────────
+function initThree(){
+  renderer=new THREE.WebGLRenderer({canvas:document.getElementById('canvas'),antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x0a140a);
+  scene.fog=new THREE.FogExp2(0x0a140a,0.045);
+
+  camera=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,0.1,800);
+  camera.rotation.order='YXZ';
+
+  const ambient=new THREE.HemisphereLight(0xfff0cc,0x0a140a,0.8);
+  scene.add(ambient);
+  const sun=new THREE.DirectionalLight(0xfacc15,1.4);
+  sun.position.set(100,150,50);
+  sun.castShadow=true;
+  sun.shadow.mapSize.width=1024;sun.shadow.mapSize.height=1024;
+  sun.shadow.camera.near=0.5;sun.shadow.camera.far=400;
+  sun.shadow.camera.left=-80;sun.shadow.camera.right=80;
+  sun.shadow.camera.top=80;sun.shadow.camera.bottom=-80;
+  sun.shadow.bias=-0.0001;
+  scene.add(sun);
+
+  spearMesh=mkSpear();
+  spearMesh.position.set(0.6,-0.8,-1.2);
+  camera.add(spearMesh);
+  scene.add(camera);
+
+  fireflies=new THREE.Group();
+  const ffGeo=new THREE.SphereGeometry(0.04,4,4);
+  const ffMat=new THREE.MeshBasicMaterial({color:0xfef08a,transparent:true,opacity:0.8});
+  for(let i=0;i<20;i++){const f=new THREE.Mesh(ffGeo,ffMat);f.userData={phase:Math.random()*Math.PI*2,speed:0.5+Math.random(),offset:new THREE.Vector3((Math.random()-.5)*20,2+Math.random()*3,(Math.random()-.5)*20)};fireflies.add(f)}
+  scene.add(fireflies);
+  player.y=getWorldHeight(0,0)+1.8;
+}
+
+// ── INPUT ──────────────────────────────────────────────
+window.addEventListener('keydown',e=>{ikeys[e.code]=true});
+window.addEventListener('keyup',e=>{ikeys[e.code]=false});
+window.addEventListener('mousemove',e=>{if(document.pointerLockElement===document.getElementById('canvas')){player.yaw-=e.movementX*0.0025;player.pitch=Math.max(-1.4,Math.min(1.4,player.pitch-e.movementY*0.0025))}});
+window.addEventListener('mousedown',()=>{
+  if(document.pointerLockElement!==document.getElementById('canvas'))return;
+  if(attackState.cooldown>0)return;
+  attackState.isAttacking=true;attackState.cooldown=0.5;
+  const fwd=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),player.yaw);
+  const toRemove=[];
+  ents.forEach((e,idx)=>{
+    if(e.type==='soldier'||e.type==='jaguar'){
+      const dx=e.x-player.x,dz=e.z-player.z;
+      const dist=Math.sqrt(dx*dx+dz*dz);
+      if(dist<8){
+        const ev=new THREE.Vector3(dx,0,dz).normalize();
+        if(fwd.dot(ev)>0.4){
+          if(e.type==='jaguar'){e.health--;bossHpVal=e.health;if(e.health<=0){if(e.isAncestral){hasKey=true;setPhase('MISSION_EMERALD_1');showNotif('VOCÊ OBTEVE A CHAVE MISTERIOSA!')}scene.remove(e.mesh);toRemove.push(idx)}}
+          else{scene.remove(e.mesh);toRemove.push(idx)}
+        }
+      }
+    }
+  });
+  for(let i=toRemove.length-1;i>=0;i--)ents.splice(toRemove[i],1);
+});
+document.getElementById('canvas').addEventListener('click',()=>{if(!isDead&&!isVictory)document.getElementById('canvas').requestPointerLock()});
+window.addEventListener('resize',()=>{if(renderer){renderer.setSize(window.innerWidth,window.innerHeight);camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix()}});
+
+// ── SCREENS ────────────────────────────────────────────
+function showScreen(name){
+  document.getElementById('screen-start').style.display='none';
+  document.getElementById('screen-dead').style.display='none';
+  document.getElementById('screen-win').style.display='none';
+  if(name==='dead')document.getElementById('screen-dead').style.display='flex';
+  else if(name==='win')document.getElementById('screen-win').style.display='flex';
+}
+
+document.getElementById('btn-start').addEventListener('click',()=>{
+  document.getElementById('screen-start').style.display='none';
+  document.getElementById('hud-tl').style.display='flex';
+  document.getElementById('hud-tr').style.display='flex';
+  document.getElementById('hud-bl').style.display='block';
+  document.getElementById('hud-bc').style.display='flex';
+  document.getElementById('controls-hint').style.display='flex';
+  isStarted=true;
+  initThree();
+  requestAnimationFrame(loop);
+  document.getElementById('canvas').requestPointerLock();
+});
+
+document.getElementById('btn-respawn').addEventListener('click',()=>{
+  isDead=false;stats.hp=100;stats.energy=100;stats.food=100;
+  const inNew=['NEW_ISLAND','COLLECT_CRYSTALS','FINAL_HUNT','GET_KEY','MISSION_EMERALD_1','MISSION_EMERALD_2','MISSION_EMERALD_3','BUY_MAP','PRISON_DISCOVERY','CELEBRATION'].includes(phase);
+  player.x=inNew?NEW_ISLAND.x-20:0;player.z=inNew?NEW_ISLAND.z-20:0;
+  player.y=getWorldHeight(player.x,player.z)+1.8;player.vy=0;
+  document.getElementById('screen-dead').style.display='none';
+});
+document.getElementById('btn-restart').addEventListener('click',()=>location.reload());
+document.getElementById('btn-newgame').addEventListener('click',()=>location.reload());
+
+// ── DEFENSE SPAWN ──────────────────────────────────────
+let spawnTimer=0;
+function spawnDefenseSoldier(){
+  const a=Math.random()*Math.PI*2;const dist=30+Math.random()*20;
+  const ex=player.x+Math.sin(a)*dist;const ez=player.z+Math.cos(a)*dist;
+  const ey=getWorldHeight(ex,ez);const s=mkSoldier();
+  s.position.set(ex,ey,ez);scene.add(s);
+  ents.push({mesh:s,type:'soldier',x:ex,y:ey,z:ez,moveTime:0});
+}
+
+// ── GAME LOOP ──────────────────────────────────────────
+let lastTime=performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  if(!isStarted)return;
+  const dt=Math.min(0.05,(now-lastTime)/1000);
+  const time=now/1000;
+  lastTime=now;
+
+  if(isDead||isTransitioning){renderer.render(scene,camera);return}
+
+  // Defense
+  if(phase==='DEFEND'){defenseTimer=Math.max(0,defenseTimer-dt);spawnTimer-=dt;if(spawnTimer<=0){spawnDefenseSoldier();spawnTimer=4}}
+
+  // Attack cooldown
+  if(attackState.cooldown>0){attackState.cooldown-=dt;if(attackState.cooldown<=0)attackState.isAttacking=false}
+
+  // Spear animation
+  if(spearMesh){
+    if(attackState.isAttacking){const push=Math.sin(((0.5-attackState.cooldown)/0.5)*Math.PI)*1.5;spearMesh.position.z=-1.2-push}
+    else{spearMesh.position.z+=((-1.2)-spearMesh.position.z)*0.1;spearMesh.position.y=-0.8+Math.sin(time*2)*0.05}
+  }
+
+  // Fireflies
+  if(fireflies){
+    fireflies.position.set(player.x,0,player.z);
+    fireflies.children.forEach((f,i)=>{
+      const ud=f.userData;const ang=time*ud.speed+ud.phase;
+      f.position.x=ud.offset.x+Math.sin(ang)*5;
+      f.position.z=ud.offset.z+Math.cos(ang)*5;
+      f.position.y=ud.offset.y+Math.sin(time*0.5+i)*1;
+    });
+  }
+
+  // Player movement
+  if(!isVictory){
+    const move=new THREE.Vector3();
+    const fwd=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),player.yaw);
+    const right=new THREE.Vector3(1,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),player.yaw);
+    let moving=false;
+    if(ikeys['KeyW']){move.add(fwd);moving=true}
+    if(ikeys['KeyS']){move.sub(fwd);moving=true}
+    if(ikeys['KeyA']){move.sub(right);moving=true}
+    if(ikeys['KeyD']){move.add(right);moving=true}
+    let onGround=false;
+    if(moving){
+      const speed=ikeys['ShiftLeft']?12:8;
+      move.normalize().multiplyScalar(speed*dt);
+      // Terreno suave: move direto e cola no chão
+      player.x+=move.x; player.z+=move.z;
+      player.distance+=move.length();
+      stats.energy=Math.max(0,stats.energy-5*dt);
+    } else { stats.energy=Math.min(100,stats.energy+10*dt); }
+
+    // Altura do chão — terreno suave, amostra 1 ponto central é suficiente
+    const floorY=getWorldHeight(player.x,player.z)+1.8;
+
+    // Gravidade
+    player.vy-=28*dt;
+    player.y+=player.vy*dt;
+
+    if(player.y<=floorY){
+      player.y=floorY;
+      if(player.vy<0)player.vy=0;
+      onGround=true;
+      if(ikeys['Space']){player.vy=10;}
+    }
+  }
+  camera.position.set(player.x,player.y,player.z);
+  camera.rotation.set(player.pitch,player.yaw,0);
+
+  // Chunks
+  const cx=Math.floor(player.x/CHUNK_SIZE),cz=Math.floor(player.z/CHUNK_SIZE);
+  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)loadChunk(cx+dx,cz+dz);
+  cleanupChunks();
+
+  // Entity logic
+  const toRm=[];
+  nearSurvivor=false;
+  bossHpVal=null;
+
+  ents.forEach((e,idx)=>{
+    const dx=player.x-e.x,dz=player.z-e.z;
+    const dist=Math.sqrt(dx*dx+dz*dz);
+
+    if(e.type==='jaguar'&&e.isAncestral)bossHpVal=e.health;
+
+    // Echo totem float
+    if(e.type==='echo'){
+      const fc=e.mesh.getObjectByName('floatCrystal');
+      if(fc){fc.position.y=5.8+Math.sin(time*2)*0.3;fc.rotation.y+=dt}
+    }
+
+    if(dist<8){
+      if(e.type==='elder'&&phase==='MISSION_EMERALD_2'&&ikeys['KeyE']){
+        if(echoesFound>=3){emeraldCount=2;setPhase('MISSION_EMERALD_3');survFound=0;showNotif('SABEDORIA PROVADA!')}
+        else showNotif('Encontre os 3 Totens primeiro.')
+      } else if(e.type==='echo'&&ikeys['KeyE']){showNotif(e.lore);echoesFound++;scene.remove(e.mesh);toRm.push(idx)}
+      else if(e.type==='resource'&&ikeys['KeyE']){inv[e.subType]++;if(e.subType===1){stats.food=Math.min(100,stats.food+20);stats.hp=Math.min(100,stats.hp+15)}scene.remove(e.mesh);toRm.push(idx)}
+      else if(e.type==='survivor'&&!e.isFollowing){
+        nearSurvivor=true;
+        if(ikeys['KeyE']){e.rescueProgress=(e.rescueProgress||0)+dt*50;rescueProgress=e.rescueProgress;if(e.rescueProgress>=100){survFound++;showNotif('Irmão libertado!');scene.remove(e.mesh);if(e.cageMesh)scene.remove(e.cageMesh);toRm.push(idx);rescueProgress=0}}
+        else e.rescueProgress=0;
+      }
+      else if(e.type==='hut_ruin'&&inv[0]>=5&&inv[3]>=3){inv[0]-=5;inv[3]-=3;hutsRebuilt++;scene.remove(e.mesh);const nh=mkHut();nh.position.set(e.x,e.y,e.z);scene.add(nh);showNotif('Cabana Reconstruída!');toRm.push(idx)}
+    }
+
+    // Enemy movement + animation
+    if((e.type==='soldier'||(e.type==='jaguar'))&&dist<(e.isAncestral?40:25)){
+      const ang=Math.atan2(dx,dz);
+      const spd=e.isAncestral?5.5:(e.type==='soldier'?4.5:6.5);
+      e.moveTime=(e.moveTime||0)+dt;
+      e.x+=Math.sin(ang)*spd*dt;e.z+=Math.cos(ang)*spd*dt;
+      e.y=Math.max(-0.7,getWorldHeight(e.x,e.z));
+      e.mesh.position.set(e.x,e.y,e.z);
+      e.mesh.rotation.y=ang;
+      // Animação de caminhada — oscila pernas e braços
+      const swingAmt=0.6;
+      const swingFreq=e.type==='jaguar'?10:7;
+      const swing=Math.sin(e.moveTime*swingFreq)*swingAmt;
+      if(e.type==='soldier'||e.type==='survivor'){
+        const lL=e.mesh.getObjectByName('lLeg');
+        const rL=e.mesh.getObjectByName('rLeg');
+        const lA=e.mesh.getObjectByName('lArm');
+        const rA=e.mesh.getObjectByName('rArm');
+        const ts=e.mesh.getObjectByName('torso');
+        if(lL)lL.rotation.x=swing;
+        if(rL)rL.rotation.x=-swing;
+        if(lA)lA.rotation.x=-swing*0.6;
+        if(rA)rA.rotation.x=swing*0.6;
+        if(ts)ts.rotation.z=Math.sin(e.moveTime*swingFreq*0.5)*0.04;
+      } else if(e.type==='jaguar'){
+        const lF=e.mesh.getObjectByName('lFront');
+        const rF=e.mesh.getObjectByName('rFront');
+        const lB=e.mesh.getObjectByName('lBack');
+        const rB=e.mesh.getObjectByName('rBack');
+        const hd=e.mesh.getObjectByName('head');
+        const tl=e.mesh.getObjectByName('tail');
+        if(lF)lF.rotation.x=swing;
+        if(rF)rF.rotation.x=-swing;
+        if(lB)lB.rotation.x=-swing;
+        if(rB)rB.rotation.x=swing;
+        if(hd)hd.rotation.x=Math.sin(e.moveTime*4)*0.08;
+        if(tl)tl.rotation.z=Math.sin(e.moveTime*3)*0.3;
+      }
+      if(dist<4)stats.hp-=(e.isAncestral?15:5)*dt;
+    }
+    // Sobreviventes seguindo o player também animam
+    if(e.type==='survivor'&&e.isFollowing){
+      e.moveTime=(e.moveTime||0)+dt;
+      const tDx=player.x-e.x,tDz=player.z-e.z;
+      const tDist=Math.sqrt(tDx*tDx+tDz*tDz);
+      if(tDist>2){
+        const tAng=Math.atan2(tDx,tDz);
+        e.x+=Math.sin(tAng)*3.5*dt;e.z+=Math.cos(tAng)*3.5*dt;
+        e.y=Math.max(-0.7,getWorldHeight(e.x,e.z));
+        e.mesh.position.set(e.x,e.y,e.z);e.mesh.rotation.y=tAng;
+        const sw=Math.sin(e.moveTime*7)*0.5;
+        const lL=e.mesh.getObjectByName('lLeg');const rL=e.mesh.getObjectByName('rLeg');
+        const lA=e.mesh.getObjectByName('lArm');const rA=e.mesh.getObjectByName('rArm');
+        if(lL)lL.rotation.x=sw;if(rL)rL.rotation.x=-sw;
+        if(lA)lA.rotation.x=-sw*0.6;if(rA)rA.rotation.x=sw*0.6;
+      }
+    }
+  });
+  if(!nearSurvivor)rescueProgress=0;
+  for(let i=toRm.length-1;i>=0;i--)ents.splice(toRm[i],1);
+
+  stats.food=Math.max(0,stats.food-0.5*dt);
+  if(stats.hp<=0&&!isDead){isDead=true;showScreen('dead')}
+  checkPhase();
+  updateHUD();
+  renderer.render(scene,camera);
+}
+</script>
+</body>
+</html>
